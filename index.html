@@ -385,7 +385,7 @@
       box-shadow: none !important;
       border: none !important;
       border-radius: 0 !important;
-      width: 794px !important; /* 固定標準 A4 寬度比例，確保手機匯出不變形 */
+      width: 794px !important;
       max-width: 794px !important;
       padding: 44px 48px !important;
       background: #ffffff !important;
@@ -532,7 +532,7 @@
       margin: 6px 0;
     }
 
-    /* 圖片預覽彈窗（針對手機內建瀏覽器無法自動觸發下載時的備援長按存圖） */
+    /* 圖片預覽彈窗 */
     .preview-modal {
       display: none;
       position: fixed;
@@ -622,7 +622,6 @@
       opacity: 1;
     }
 
-    /* 響應式微調 */
     @media (max-width: 768px) {
       .setup-panel {
         grid-template-columns: 1fr;
@@ -644,7 +643,6 @@
       }
     }
 
-    /* 保留傳統列印相容性 */
     @media print {
       @page {
         size: A4 portrait;
@@ -736,7 +734,7 @@
 
         <div class="signer-label">立聲明書人：</div>
 
-        <!-- 動態增加的簽名格（簽幾個增加幾格） -->
+        <!-- 動態增加的簽名格 -->
         <div class="signature-grid" id="signatureGrid">
           <div class="empty-grid-hint" id="emptyGridHint">尚無委員簽署紀錄，請於下方手寫板簽名後按「確認簽名並送出」</div>
         </div>
@@ -754,7 +752,7 @@
       </div>
     </section>
 
-    <!-- 平板/手機大簽名框（螢幕操作用） -->
+    <!-- 平板/手機大簽名框 -->
     <section class="pad-section">
       <div class="pad-header">
         <h2>✍️ 審查委員電子簽名區</h2>
@@ -776,7 +774,7 @@
       </div>
     </section>
 
-    <!-- 附件作業要點（可展開查閱） -->
+    <!-- 附件作業要點 -->
     <section class="rules-accordion">
       <button type="button" class="rules-toggle" onclick="toggleRules()">
         <span>📎 附件：國家科學及技術委員會審查獎勵及補助案件迴避及保密作業要點（點擊展開／收合）</span>
@@ -846,8 +844,26 @@
     const canvas = document.getElementById('signatureCanvas');
     const ctx = canvas.getContext('2d');
 
+    function safeStorageGet(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      try {
+        localStorage.setItem(key, val);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function resizeCanvas() {
       const wrapper = document.getElementById('canvasWrapper');
+      if (!wrapper) return;
       const rect = wrapper.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
 
@@ -1084,7 +1100,7 @@
         rocDisplay.textContent = '中　華　民　國　　　年　　　月　　　日';
       }
 
-      localStorage.setItem(META_KEY, JSON.stringify({
+      safeStorageSet(META_KEY, JSON.stringify({
         meetingName: nameVal,
         meetingDate: dateVal
       }));
@@ -1096,11 +1112,14 @@
     }
 
     function lockSetupPanel() {
-      const nameVal = document.getElementById('meetingNameInput').value.trim();
+      const nameInput = document.getElementById('meetingNameInput');
+      const nameVal = nameInput.value.trim();
       if (!nameVal) {
         showToast('⚠️ 請先輸入「會議／審查案件名稱」再鎖定');
+        nameInput.focus();
         return;
       }
+      updateMeetingInfo();
       document.getElementById('setupPanel').classList.add('hidden');
       showToast('🔒 會前設定已鎖定，可交由委員開始簽到');
     }
@@ -1115,11 +1134,10 @@
     function getExportFilename(ext) {
       const meetingName = document.getElementById('meetingNameInput').value.trim() || '審查會議';
       const dateStr = document.getElementById('meetingDateInput').value || new Date().toISOString().slice(0, 10);
-      const safeName = meetingName.replace(/[\/:*?"<>|]/g, '_');
+      const safeName = meetingName.replace(/[\\/:*?"<>|]/g, '_');
       return `利益迴避及保密切結書_${safeName}_${dateStr}.${ext}`;
     }
 
-    // 核心擷取函式：將公文區域轉為高解析度 Canvas（支援手機無印表機環境）
     async function captureDocumentCanvas() {
       if (typeof html2canvas === 'undefined') {
         throw new Error('繪圖元件尚未載入完成，請確認網路連線後再試。');
@@ -1133,7 +1151,6 @@
       const sheet = document.getElementById('documentSheet');
       sheet.classList.add('exporting-mode');
 
-      // 等待瀏覽器套用 A4 固定排版樣式
       await new Promise(resolve => setTimeout(resolve, 80));
 
       try {
@@ -1149,7 +1166,6 @@
       }
     }
 
-    // 1. 直接下載 PDF 檔案（不經過系統列印對話框）
     async function directDownloadPDF() {
       const btn = document.getElementById('downloadPdfBtn');
       const originalText = btn.innerHTML;
@@ -1171,8 +1187,8 @@
           format: 'a4'
         });
 
-        const pageWidth = pdf.internal.pageSize.getWidth();   // 210mm
-        const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
         const margin = 10;
         const usableWidth = pageWidth - margin * 2;
         const usableHeight = pageHeight - margin * 2;
@@ -1186,7 +1202,6 @@
         pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
         heightLeft -= usableHeight;
 
-        // 若簽名人數極多超過一頁 A4，自動分頁接續
         while (heightLeft > 0) {
           position = heightLeft - imgHeight + margin;
           pdf.addPage();
@@ -1197,15 +1212,13 @@
         pdf.save(getExportFilename('pdf'));
         showToast('✅ PDF 檔案已產生並開始下載！');
       } catch (err) {
-        alert('PDF 產生失敗：' + err.message + '
-建議您可改用右側「另存圖檔 (PNG)」功能保存。');
+        alert('PDF 產生失敗：' + err.message + '\n建議您可改用右側「另存圖檔 (PNG)」功能保存。');
       } finally {
         btn.disabled = false;
         btn.innerHTML = originalText;
       }
     }
 
-    // 2. 直接另存高清圖檔 PNG（並提供手機長按存圖預覽）
     async function directDownloadImage() {
       const btn = document.getElementById('downloadImgBtn');
       const originalText = btn.innerHTML;
@@ -1216,7 +1229,6 @@
         const renderedCanvas = await captureDocumentCanvas();
         const pngDataUrl = renderedCanvas.toDataURL('image/png');
 
-        // 嘗試自動觸發下載
         const link = document.createElement('a');
         link.download = getExportFilename('png');
         link.href = pngDataUrl;
@@ -1224,7 +1236,6 @@
         link.click();
         document.body.removeChild(link);
 
-        // 同步開啟預覽視窗，方便 iPhone / LINE 內建瀏覽器直接長按圖片存入相簿
         document.getElementById('previewImageResult').src = pngDataUrl;
         document.getElementById('previewModal').classList.add('open');
         showToast('✅ 圖檔已產生！可直接下載或長按圖片儲存');
@@ -1241,15 +1252,14 @@
     }
 
     function saveData() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(signatures));
-      } catch (err) {
-        alert('瀏覽器儲存空間已滿，請先匯出檔案後再清空舊紀錄。');
+      const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(signatures));
+      if (!ok) {
+        showToast('⚠️ 提醒：本機暫存已滿或為無痕模式，會後請記得下載 PDF/圖檔');
       }
     }
 
     function loadData() {
-      const savedMeta = localStorage.getItem(META_KEY);
+      const savedMeta = safeStorageGet(META_KEY);
       if (savedMeta) {
         try {
           const meta = JSON.parse(savedMeta);
@@ -1271,7 +1281,7 @@
         document.getElementById('setupPanel').classList.add('hidden');
       }
 
-      const savedSigs = localStorage.getItem(STORAGE_KEY);
+      const savedSigs = safeStorageGet(STORAGE_KEY);
       if (savedSigs) {
         try {
           signatures = JSON.parse(savedSigs) || [];
