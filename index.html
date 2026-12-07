@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>國科會審查獎勵及補助案件 利益迴避及保密切結書</title>
+  <!-- 引入 html2canvas 與 jsPDF 以支援手機/平板直接生成下載 PDF 與 PNG 圖檔 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
       --primary: #1e3a8a;
@@ -34,7 +37,7 @@
     .admin-bar {
       background: #0f172a;
       color: #f8fafc;
-      padding: 14px 20px;
+      padding: 12px 16px;
       font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
       position: sticky;
@@ -49,7 +52,7 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .admin-title {
@@ -66,6 +69,7 @@
       padding: 2px 10px;
       border-radius: 999px;
       font-size: 13px;
+      white-space: nowrap;
     }
 
     .admin-controls {
@@ -79,18 +83,23 @@
       font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
       border: none;
       border-radius: 6px;
-      padding: 8px 14px;
-      font-size: 14px;
+      padding: 8px 12px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: all 0.15s ease;
     }
 
     .btn:active {
       transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     .btn-primary {
@@ -107,6 +116,14 @@
     }
     .btn-success:hover {
       background: #047857;
+    }
+
+    .btn-info {
+      background: #0284c7;
+      color: #fff;
+    }
+    .btn-info:hover {
+      background: #0369a1;
     }
 
     .btn-warning {
@@ -137,13 +154,13 @@
     /* 會前設定面板 */
     .setup-panel {
       max-width: 960px;
-      margin: 16px auto 0;
+      margin: 12px auto 0;
       background: #1e293b;
-      padding: 16px;
+      padding: 14px;
       border-radius: 8px;
       border: 1px solid #334155;
       display: grid;
-      grid-template-columns: 1fr 200px auto;
+      grid-template-columns: 1fr 190px auto;
       gap: 12px;
       align-items: end;
     }
@@ -335,7 +352,9 @@
       justify-content: center;
       color: #9ca3af;
       font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
-      font-size: 15px;
+      font-size: 14px;
+      padding: 0 12px;
+      text-align: center;
     }
 
     /* 中華民國日期列 */
@@ -347,7 +366,7 @@
       font-weight: 600;
     }
 
-    /* 匯出浮水印 / 稽核資訊（列印時顯示） */
+    /* 匯出浮水印 / 稽核資訊（匯出時顯示） */
     .export-footer {
       display: none;
       margin-top: 18px;
@@ -357,9 +376,30 @@
       font-size: 11px;
       color: #4b5563;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
-    /* 委員手寫簽名板（螢幕操作專用，列印隱藏） */
+    /* 截圖/生成 PDF 瞬間套用的純淨公文模式 */
+    .document-sheet.exporting-mode {
+      box-shadow: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      width: 794px !important; /* 固定標準 A4 寬度比例，確保手機匯出不變形 */
+      max-width: 794px !important;
+      padding: 44px 48px !important;
+      background: #ffffff !important;
+    }
+
+    .document-sheet.exporting-mode .cell-delete {
+      display: none !important;
+    }
+
+    .document-sheet.exporting-mode .export-footer {
+      display: flex !important;
+    }
+
+    /* 委員手寫簽名板（螢幕操作專用） */
     .pad-section {
       margin-top: 24px;
       background: #ffffff;
@@ -401,7 +441,7 @@
       border: 2px dashed #94a3b8;
       border-radius: 8px;
       overflow: hidden;
-      touch-action: none; /* 防止平板手寫時觸發頁面捲動 */
+      touch-action: none;
     }
 
     .canvas-watermark {
@@ -436,7 +476,7 @@
     }
 
     .btn-lg {
-      padding: 12px 24px;
+      padding: 12px 22px;
       font-size: 16px;
       border-radius: 8px;
     }
@@ -492,6 +532,69 @@
       margin: 6px 0;
     }
 
+    /* 圖片預覽彈窗（針對手機內建瀏覽器無法自動觸發下載時的備援長按存圖） */
+    .preview-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.82);
+      z-index: 1000;
+      padding: 20px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    .preview-modal.open {
+      display: flex;
+    }
+
+    .preview-card {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .preview-header {
+      padding: 14px 18px;
+      background: #0f172a;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .preview-body {
+      padding: 16px;
+      overflow-y: auto;
+      text-align: center;
+      background: #e2e8f0;
+    }
+
+    .preview-body img {
+      max-width: 100%;
+      height: auto;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      background: #fff;
+    }
+
+    .preview-tip {
+      padding: 10px 16px;
+      background: #fef9c3;
+      color: #854d0e;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
     /* Toast 提示訊息 */
     .toast {
       position: fixed;
@@ -503,13 +606,15 @@
       padding: 12px 22px;
       border-radius: 999px;
       font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 600;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
       opacity: 0;
       transition: all 0.25s ease;
       z-index: 999;
       pointer-events: none;
+      text-align: center;
+      max-width: 90vw;
     }
 
     .toast.show {
@@ -523,7 +628,7 @@
         grid-template-columns: 1fr;
       }
       .document-sheet {
-        padding: 24px 20px;
+        padding: 24px 18px;
       }
       .doc-title {
         font-size: 20px;
@@ -531,70 +636,36 @@
       .doc-body {
         font-size: 16px;
       }
+      .signature-cell {
+        height: 88px;
+      }
+      .cell-timestamp {
+        font-size: 9px;
+      }
     }
 
-    /* A4 列印 / 另存 PDF 專用樣式 */
+    /* 保留傳統列印相容性 */
     @media print {
       @page {
         size: A4 portrait;
         margin: 14mm 16mm;
       }
-
       body {
         background: #fff !important;
-        color: #000 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
       }
-
-      .admin-bar,
-      .pad-section,
-      .rules-accordion,
-      .cell-delete,
-      .toast {
+      .admin-bar, .pad-section, .rules-accordion, .cell-delete, .toast, .preview-modal {
         display: none !important;
       }
-
       .container {
         max-width: 100%;
         margin: 0;
         padding: 0;
       }
-
       .document-sheet {
         box-shadow: none;
         border: none;
         padding: 0;
       }
-
-      .doc-title {
-        font-size: 21pt;
-        margin-bottom: 14pt;
-      }
-
-      .doc-body {
-        font-size: 13.5pt;
-        line-height: 1.6;
-      }
-
-      .signature-grid {
-        margin-bottom: 14pt;
-      }
-
-      .signature-cell {
-        height: 82px;
-        page-break-inside: avoid;
-      }
-
-      .signature-cell img {
-        max-height: 60px;
-      }
-
-      .roc-date-line {
-        font-size: 14pt;
-        margin-top: 12pt;
-      }
-
       .export-footer {
         display: flex !important;
       }
@@ -607,18 +678,21 @@
   <header class="admin-bar">
     <div class="admin-bar-inner">
       <div class="admin-title">
-        <span>國科會利益迴避及保密切結書｜平板電子簽到</span>
+        <span>國科會利益迴避及保密切結書</span>
         <span class="badge-count" id="signerCountBadge">已簽署：0 人</span>
       </div>
       <div class="admin-controls">
         <button type="button" class="btn btn-outline" id="toggleSetupBtn" onclick="toggleSetupPanel()">
           ⚙️ 會前設定
         </button>
-        <button type="button" class="btn btn-success" onclick="exportPDF()">
-          📄 另存 PDF / 列印
+        <button type="button" class="btn btn-success" id="downloadPdfBtn" onclick="directDownloadPDF()">
+          📥 直接下載 PDF
+        </button>
+        <button type="button" class="btn btn-info" id="downloadImgBtn" onclick="directDownloadImage()">
+          🖼️ 另存圖檔 (PNG)
         </button>
         <button type="button" class="btn btn-danger" onclick="clearAllRecords()">
-          🗑️ 清空全部紀錄
+          🗑️ 清空
         </button>
       </div>
     </div>
@@ -672,7 +746,7 @@
           中　華　民　國　　　年　　　月　　　日
         </div>
 
-        <!-- 匯出 PDF 時顯示的承辦人匯出時間戳 -->
+        <!-- 匯出時自動顯示的承辦人匯出時間戳 -->
         <div class="export-footer" id="exportFooter">
           <span id="exportCountText">總計簽署人數：0 人</span>
           <span id="exportTimeText">承辦人匯出時間：—</span>
@@ -680,7 +754,7 @@
       </div>
     </section>
 
-    <!-- 平板大簽名框（螢幕操作用） -->
+    <!-- 平板/手機大簽名框（螢幕操作用） -->
     <section class="pad-section">
       <div class="pad-header">
         <h2>✍️ 審查委員電子簽名區</h2>
@@ -702,7 +776,7 @@
       </div>
     </section>
 
-    <!-- 附件作業要點（可展開查閱，不影響主畫面與列印） -->
+    <!-- 附件作業要點（可展開查閱） -->
     <section class="rules-accordion">
       <button type="button" class="rules-toggle" onclick="toggleRules()">
         <span>📎 附件：國家科學及技術委員會審查獎勵及補助案件迴避及保密作業要點（點擊展開／收合）</span>
@@ -741,6 +815,22 @@
     </section>
   </main>
 
+  <!-- 圖片預覽與長按儲存視窗 -->
+  <div class="preview-modal" id="previewModal">
+    <div class="preview-card">
+      <div class="preview-header">
+        <span>🖼️ 切結書圖檔已產生</span>
+        <button type="button" class="btn btn-outline" style="padding: 4px 10px;" onclick="closePreviewModal()">✕ 關閉</button>
+      </div>
+      <div class="preview-tip">
+        系統已自動觸發下載；若手機瀏覽器未自動儲存，請直接「長按下方圖片」選擇「儲存影像／加入相簿」
+      </div>
+      <div class="preview-body">
+        <img id="previewImageResult" src="" alt="切結書匯出圖檔" />
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -756,13 +846,11 @@
     const canvas = document.getElementById('signatureCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 初始化畫布解析度（支援 Retina / 高 DPI 平板）
     function resizeCanvas() {
       const wrapper = document.getElementById('canvasWrapper');
       const rect = wrapper.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
 
-      // 若已有筆跡先暫存
       let tempImg = null;
       if (hasStrokes && canvas.width > 0 && canvas.height > 0) {
         tempImg = canvas.toDataURL();
@@ -788,7 +876,6 @@
 
     window.addEventListener('resize', resizeCanvas);
 
-    // 取得觸控或滑鼠座標
     function getPointerPos(e) {
       const rect = canvas.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -808,7 +895,6 @@
       lastX = pos.x;
       lastY = pos.y;
 
-      // 支援點按畫點
       ctx.beginPath();
       ctx.arc(lastX, lastY, 1.5, 0, Math.PI * 2);
       ctx.fillStyle = '#0f172a';
@@ -833,7 +919,6 @@
       isDrawing = false;
     }
 
-    // 綁定滑鼠與觸控事件
     canvas.addEventListener('mousedown', startDraw);
     canvas.addEventListener('mousemove', moveDraw);
     canvas.addEventListener('mouseup', endDraw);
@@ -844,7 +929,6 @@
     canvas.addEventListener('touchend', endDraw, { passive: false });
     canvas.addEventListener('touchcancel', endDraw, { passive: false });
 
-    // 清除手寫板
     function clearCanvas() {
       const rect = canvas.getBoundingClientRect();
       ctx.clearRect(0, 0, rect.width, rect.height);
@@ -852,7 +936,6 @@
       document.getElementById('canvasWatermark').style.display = 'flex';
     }
 
-    // 自動裁切簽名多餘空白邊界，讓縮小進格子後更清晰美觀
     function getTrimmedSignatureDataURL() {
       const w = canvas.width;
       const h = canvas.height;
@@ -894,7 +977,6 @@
       return trimCanvas.toDataURL('image/png');
     }
 
-    // 格式化時間戳記（YYYY/MM/DD HH:mm:ss）
     function formatTimestamp(dateObj) {
       const yyyy = dateObj.getFullYear();
       const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -905,7 +987,6 @@
       return `${yyyy}/${mm}/${dd} ${hh}:${min}:${ss}`;
     }
 
-    // 確認簽名並送出
     function confirmSignature() {
       if (!hasStrokes) {
         showToast('⚠️ 請先在簽名框內簽名後再按確認');
@@ -931,7 +1012,6 @@
       showToast(`✅ 簽名已加入備份表格（目前共 ${signatures.length} 位）`);
     }
 
-    // 渲染動態簽名表格（簽幾個增加幾格）
     function renderSignatures() {
       const grid = document.getElementById('signatureGrid');
       const badge = document.getElementById('signerCountBadge');
@@ -957,7 +1037,6 @@
       });
     }
 
-    // 刪除單筆簽名
     function deleteSingleSignature(index) {
       if (confirm(`確定要刪除第 ${index + 1} 格的簽名紀錄嗎？`)) {
         signatures.splice(index, 1);
@@ -967,13 +1046,12 @@
       }
     }
 
-    // 清空全部紀錄
     function clearAllRecords() {
       if (signatures.length === 0) {
         showToast('目前沒有簽名紀錄可清空');
         return;
       }
-      if (confirm(`確定要清空全部 ${signatures.length} 筆簽名紀錄嗎？（建議先另存 PDF 歸檔後再清空）`)) {
+      if (confirm(`確定要清空全部 ${signatures.length} 筆簽名紀錄嗎？（建議先下載 PDF 或圖檔歸檔後再清空）`)) {
         signatures = [];
         saveData();
         renderSignatures();
@@ -982,7 +1060,6 @@
       }
     }
 
-    // 更新會議名稱與民國日期
     function updateMeetingInfo() {
       const nameVal = document.getElementById('meetingNameInput').value.trim();
       const dateVal = document.getElementById('meetingDateInput').value;
@@ -1035,36 +1112,143 @@
       arrow.textContent = isOpen ? '▲' : '▼';
     }
 
-    // 另存 PDF（自動押上承辦人匯出日期＋時間）
-    function exportPDF() {
+    function getExportFilename(ext) {
+      const meetingName = document.getElementById('meetingNameInput').value.trim() || '審查會議';
+      const dateStr = document.getElementById('meetingDateInput').value || new Date().toISOString().slice(0, 10);
+      const safeName = meetingName.replace(/[\/:*?"<>|]/g, '_');
+      return `利益迴避及保密切結書_${safeName}_${dateStr}.${ext}`;
+    }
+
+    // 核心擷取函式：將公文區域轉為高解析度 Canvas（支援手機無印表機環境）
+    async function captureDocumentCanvas() {
+      if (typeof html2canvas === 'undefined') {
+        throw new Error('繪圖元件尚未載入完成，請確認網路連線後再試。');
+      }
+
       const now = new Date();
       const exportStamp = formatTimestamp(now);
       document.getElementById('exportCountText').textContent = `總計簽署人數：${signatures.length} 人`;
       document.getElementById('exportTimeText').textContent = `承辦人匯出時間：${exportStamp}`;
 
-      // 暫時調整文件標題作為 PDF 預設檔名
-      const originalTitle = document.title;
-      const meetingName = document.getElementById('meetingNameInput').value.trim() || '審查會議';
-      const dateStr = document.getElementById('meetingDateInput').value || '';
-      document.title = `利益迴避及保密切結書_${meetingName}_${dateStr}`;
+      const sheet = document.getElementById('documentSheet');
+      sheet.classList.add('exporting-mode');
 
-      window.print();
+      // 等待瀏覽器套用 A4 固定排版樣式
+      await new Promise(resolve => setTimeout(resolve, 80));
 
-      setTimeout(() => {
-        document.title = originalTitle;
-      }, 500);
+      try {
+        const renderedCanvas = await html2canvas(sheet, {
+          scale: 2.2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false
+        });
+        return renderedCanvas;
+      } finally {
+        sheet.classList.remove('exporting-mode');
+      }
+    }
+
+    // 1. 直接下載 PDF 檔案（不經過系統列印對話框）
+    async function directDownloadPDF() {
+      const btn = document.getElementById('downloadPdfBtn');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ 產生 PDF 中...';
+
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          throw new Error('PDF 元件尚未載入完成，請稍候再試。');
+        }
+
+        const renderedCanvas = await captureDocumentCanvas();
+        const imgData = renderedCanvas.toDataURL('image/jpeg', 0.95);
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();   // 210mm
+        const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
+        const margin = 10;
+        const usableWidth = pageWidth - margin * 2;
+        const usableHeight = pageHeight - margin * 2;
+
+        const imgWidth = usableWidth;
+        const imgHeight = (renderedCanvas.height * imgWidth) / renderedCanvas.width;
+
+        let heightLeft = imgHeight;
+        let position = margin;
+
+        pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
+        heightLeft -= usableHeight;
+
+        // 若簽名人數極多超過一頁 A4，自動分頁接續
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight + margin;
+          pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
+          heightLeft -= usableHeight;
+        }
+
+        pdf.save(getExportFilename('pdf'));
+        showToast('✅ PDF 檔案已產生並開始下載！');
+      } catch (err) {
+        alert('PDF 產生失敗：' + err.message + '
+建議您可改用右側「另存圖檔 (PNG)」功能保存。');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    }
+
+    // 2. 直接另存高清圖檔 PNG（並提供手機長按存圖預覽）
+    async function directDownloadImage() {
+      const btn = document.getElementById('downloadImgBtn');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ 產生圖檔中...';
+
+      try {
+        const renderedCanvas = await captureDocumentCanvas();
+        const pngDataUrl = renderedCanvas.toDataURL('image/png');
+
+        // 嘗試自動觸發下載
+        const link = document.createElement('a');
+        link.download = getExportFilename('png');
+        link.href = pngDataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        // 同步開啟預覽視窗，方便 iPhone / LINE 內建瀏覽器直接長按圖片存入相簿
+        document.getElementById('previewImageResult').src = pngDataUrl;
+        document.getElementById('previewModal').classList.add('open');
+        showToast('✅ 圖檔已產生！可直接下載或長按圖片儲存');
+      } catch (err) {
+        alert('圖檔產生失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.remove('open');
     }
 
     function saveData() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(signatures));
       } catch (err) {
-        alert('瀏覽器儲存空間已滿，請先匯出 PDF 後再清空舊紀錄。');
+        alert('瀏覽器儲存空間已滿，請先匯出檔案後再清空舊紀錄。');
       }
     }
 
     function loadData() {
-      // 載入會議設定
       const savedMeta = localStorage.getItem(META_KEY);
       if (savedMeta) {
         try {
@@ -1074,7 +1258,6 @@
         } catch (e) {}
       }
 
-      // 若未設定日期，預設帶入今天
       if (!document.getElementById('meetingDateInput').value) {
         const today = new Date();
         const yyyy = today.getFullYear();
@@ -1084,12 +1267,10 @@
       }
       updateMeetingInfo();
 
-      // 若已有會議名稱，預設收合設定列
       if (document.getElementById('meetingNameInput').value.trim()) {
         document.getElementById('setupPanel').classList.add('hidden');
       }
 
-      // 載入簽名紀錄
       const savedSigs = localStorage.getItem(STORAGE_KEY);
       if (savedSigs) {
         try {
@@ -1109,10 +1290,9 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.remove('show');
-      }, 2600);
+      }, 2800);
     }
 
-    // 啟動初始化
     window.addEventListener('DOMContentLoaded', () => {
       resizeCanvas();
       loadData();
