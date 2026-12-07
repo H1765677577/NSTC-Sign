@@ -217,7 +217,7 @@
       font-size: 24px;
       font-weight: 700;
       letter-spacing: 1px;
-      margin: 0 0 22px 0;
+      margin: 0 0 20px 0;
       line-height: 1.4;
     }
 
@@ -227,16 +227,16 @@
     }
 
     .doc-body p {
-      margin: 0 0 10px 0;
+      margin: 0 0 8px 0;
     }
 
     .doc-list {
-      margin: 6px 0 12px 0;
+      margin: 4px 0 10px 0;
       padding-left: 28px;
     }
 
     .doc-list li {
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .meeting-highlight {
@@ -258,31 +258,31 @@
     }
 
     .closing-phrase {
-      margin-top: 12px;
-      margin-bottom: 14px;
+      margin-top: 10px;
+      margin-bottom: 10px;
       padding-left: 36px;
     }
 
     .signer-label {
       font-size: 18px;
       font-weight: 700;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
-    /* 動態簽名表格（3欄） */
+    /* 動態簽名表格（螢幕瀏覽預設 3 欄） */
     .signature-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       border-top: 1.5px solid var(--border-doc);
       border-left: 1.5px solid var(--border-doc);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       min-height: 92px;
     }
 
     .signature-cell {
       border-right: 1.5px solid var(--border-doc);
       border-bottom: 1.5px solid var(--border-doc);
-      height: 105px;
+      height: 102px;
       position: relative;
       display: flex;
       align-items: center;
@@ -294,7 +294,7 @@
 
     .signature-cell img {
       max-width: 92%;
-      max-height: 74px;
+      max-height: 72px;
       object-fit: contain;
       display: block;
     }
@@ -362,15 +362,15 @@
       text-align: center;
       font-size: 19px;
       letter-spacing: 4px;
-      margin-top: 18px;
+      margin-top: 14px;
       font-weight: 600;
     }
 
     /* 匯出浮水印 / 稽核資訊（匯出時顯示） */
     .export-footer {
       display: none;
-      margin-top: 18px;
-      padding-top: 8px;
+      margin-top: 14px;
+      padding-top: 6px;
       border-top: 1px dashed #9ca3af;
       font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
       font-size: 11px;
@@ -380,15 +380,77 @@
       gap: 6px;
     }
 
-    /* 截圖/生成 PDF 瞬間套用的純淨公文模式 */
+    /* 截圖/生成 PDF 瞬間套用的緊湊公文模式（4欄密排，24人以內可單頁容納） */
     .document-sheet.exporting-mode {
       box-shadow: none !important;
       border: none !important;
       border-radius: 0 !important;
       width: 794px !important;
       max-width: 794px !important;
-      padding: 44px 48px !important;
+      padding: 28px 38px !important;
       background: #ffffff !important;
+    }
+
+    .document-sheet.exporting-mode .doc-title {
+      font-size: 22px !important;
+      margin-bottom: 14px !important;
+    }
+
+    .document-sheet.exporting-mode .doc-body {
+      font-size: 16.5px !important;
+      line-height: 1.52 !important;
+    }
+
+    .document-sheet.exporting-mode .doc-body p {
+      margin-bottom: 6px !important;
+    }
+
+    .document-sheet.exporting-mode .doc-list {
+      margin: 4px 0 8px 0 !important;
+    }
+
+    .document-sheet.exporting-mode .doc-list li {
+      margin-bottom: 3px !important;
+    }
+
+    .document-sheet.exporting-mode .closing-phrase {
+      margin: 6px 0 !important;
+    }
+
+    .document-sheet.exporting-mode .signer-label {
+      font-size: 16.5px !important;
+      margin-bottom: 6px !important;
+    }
+
+    .document-sheet.exporting-mode .signature-grid {
+      grid-template-columns: repeat(4, 1fr) !important;
+      margin-bottom: 14px !important;
+    }
+
+    .document-sheet.exporting-mode .signature-cell {
+      height: 82px !important;
+      padding: 4px 6px 15px 6px !important;
+    }
+
+    .document-sheet.exporting-mode .signature-cell img {
+      max-height: 58px !important;
+    }
+
+    .document-sheet.exporting-mode .cell-index {
+      font-size: 10px !important;
+      top: 2px !important;
+      left: 4px !important;
+    }
+
+    .document-sheet.exporting-mode .cell-timestamp {
+      font-size: 9px !important;
+      bottom: 2px !important;
+      right: 4px !important;
+    }
+
+    .document-sheet.exporting-mode .roc-date-line {
+      font-size: 17.5px !important;
+      margin-top: 10px !important;
     }
 
     .document-sheet.exporting-mode .cell-delete {
@@ -646,7 +708,7 @@
     @media print {
       @page {
         size: A4 portrait;
-        margin: 14mm 16mm;
+        margin: 12mm 14mm;
       }
       body {
         background: #fff !important;
@@ -663,6 +725,14 @@
         box-shadow: none;
         border: none;
         padding: 0;
+      }
+      .signature-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .signature-cell {
+        height: 80px;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .export-footer {
         display: flex !important;
@@ -1138,7 +1208,27 @@
       return `利益迴避及保密切結書_${safeName}_${dateStr}.${ext}`;
     }
 
-    async function captureDocumentCanvas() {
+    // 匯出前自動補齊最後一列的空白框線（4欄制），讓公文表格外框完整不缺角
+    function addPlaceholderFillerCells(cols) {
+      const grid = document.getElementById('signatureGrid');
+      const count = signatures.length;
+      if (count === 0) return [];
+      const remainder = count % cols;
+      if (remainder === 0) return [];
+      const needed = cols - remainder;
+      const fillers = [];
+      for (let i = 0; i < needed; i++) {
+        const filler = document.createElement('div');
+        filler.className = 'signature-cell export-filler-cell';
+        filler.innerHTML = '';
+        grid.appendChild(filler);
+        fillers.push(filler);
+      }
+      return fillers;
+    }
+
+    // 核心擷取函式：回傳高清 Canvas 與「絕不腰斬的安全斷點座標」
+    async function captureDocumentWithSafeBreaks() {
       if (typeof html2canvas === 'undefined') {
         throw new Error('繪圖元件尚未載入完成，請確認網路連線後再試。');
       }
@@ -1149,23 +1239,50 @@
       document.getElementById('exportTimeText').textContent = `承辦人匯出時間：${exportStamp}`;
 
       const sheet = document.getElementById('documentSheet');
+      const fillers = addPlaceholderFillerCells(4);
       sheet.classList.add('exporting-mode');
 
-      await new Promise(resolve => setTimeout(resolve, 80));
+      // 等待瀏覽器重排為 4 欄緊湊 A4 樣式
+      await new Promise(resolve => setTimeout(resolve, 90));
+
+      const scale = 2.2;
+      const sheetRect = sheet.getBoundingClientRect();
+
+      // 收集所有不可被腰斬的區塊底部座標（相對於 sheet 頂部的 Canvas 像素）
+      const safeBreakPoints = [];
+      const cells = Array.from(sheet.querySelectorAll('.signature-cell'));
+      cells.forEach(cell => {
+        const rect = cell.getBoundingClientRect();
+        const bottomPx = Math.round((rect.bottom - sheetRect.top) * scale);
+        if (!safeBreakPoints.includes(bottomPx)) {
+          safeBreakPoints.push(bottomPx);
+        }
+      });
+
+      const dateEl = document.getElementById('rocDateDisplay');
+      if (dateEl) {
+        const dRect = dateEl.getBoundingClientRect();
+        safeBreakPoints.push(Math.round((dRect.top - sheetRect.top) * scale));
+        safeBreakPoints.push(Math.round((dRect.bottom - sheetRect.top) * scale));
+      }
+
+      safeBreakPoints.sort((a, b) => a - b);
 
       try {
         const renderedCanvas = await html2canvas(sheet, {
-          scale: 2.2,
+          scale: scale,
           useCORS: true,
           backgroundColor: '#ffffff',
           logging: false
         });
-        return renderedCanvas;
+        return { renderedCanvas, safeBreakPoints };
       } finally {
+        fillers.forEach(el => el.remove());
         sheet.classList.remove('exporting-mode');
       }
     }
 
+    // 1. 直接下載 PDF 檔案（智慧對齊表格列底線分頁，絕不腰斬任何一格簽名）
     async function directDownloadPDF() {
       const btn = document.getElementById('downloadPdfBtn');
       const originalText = btn.innerHTML;
@@ -1177,8 +1294,7 @@
           throw new Error('PDF 元件尚未載入完成，請稍候再試。');
         }
 
-        const renderedCanvas = await captureDocumentCanvas();
-        const imgData = renderedCanvas.toDataURL('image/jpeg', 0.95);
+        const { renderedCanvas, safeBreakPoints } = await captureDocumentWithSafeBreaks();
 
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({
@@ -1187,30 +1303,63 @@
           format: 'a4'
         });
 
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
-        const margin = 10;
-        const usableWidth = pageWidth - margin * 2;
-        const usableHeight = pageHeight - margin * 2;
+        const pageWidth = pdf.internal.pageSize.getWidth();   // 210mm
+        const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
+        const marginX = 8;
+        const marginY = 10;
+        const usableWidthMM = pageWidth - marginX * 2;
+        const usableHeightMM = pageHeight - marginY * 2;
 
-        const imgWidth = usableWidth;
-        const imgHeight = (renderedCanvas.height * imgWidth) / renderedCanvas.width;
+        // 換算每頁 A4 可容納的最大 Canvas 像素高度
+        const pxPerMM = renderedCanvas.width / usableWidthMM;
+        const maxPageHeightPx = Math.floor(usableHeightMM * pxPerMM);
 
-        let heightLeft = imgHeight;
-        let position = margin;
+        let currentY = 0;
+        let pageIndex = 0;
 
-        pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
-        heightLeft -= usableHeight;
+        while (currentY < renderedCanvas.height - 2) {
+          let targetEndY = currentY + maxPageHeightPx;
 
-        while (heightLeft > 0) {
-          position = heightLeft - imgHeight + margin;
-          pdf.addPage();
-          pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
-          heightLeft -= usableHeight;
+          if (targetEndY >= renderedCanvas.height) {
+            targetEndY = renderedCanvas.height;
+          } else {
+            // 尋找在 currentY 與 targetEndY 之間「最靠近底部」的安全水平線（表格列底線）
+            const validBreaks = safeBreakPoints.filter(y => y > currentY + 120 && y <= targetEndY);
+            if (validBreaks.length > 0) {
+              targetEndY = validBreaks[validBreaks.length - 1];
+            }
+          }
+
+          const sliceHeightPx = targetEndY - currentY;
+          if (sliceHeightPx <= 0) break;
+
+          // 裁切該頁對應的純淨畫面區塊
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = renderedCanvas.width;
+          pageCanvas.height = sliceHeightPx;
+          const pageCtx = pageCanvas.getContext('2d');
+          pageCtx.fillStyle = '#ffffff';
+          pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          pageCtx.drawImage(
+            renderedCanvas,
+            0, currentY, renderedCanvas.width, sliceHeightPx,
+            0, 0, renderedCanvas.width, sliceHeightPx
+          );
+
+          const sliceImgData = pageCanvas.toDataURL('image/jpeg', 0.95);
+          const sliceHeightMM = sliceHeightPx / pxPerMM;
+
+          if (pageIndex > 0) {
+            pdf.addPage();
+          }
+          pdf.addImage(sliceImgData, 'JPEG', marginX, marginY, usableWidthMM, sliceHeightMM);
+
+          currentY = targetEndY;
+          pageIndex++;
         }
 
         pdf.save(getExportFilename('pdf'));
-        showToast('✅ PDF 檔案已產生並開始下載！');
+        showToast(`✅ PDF 已產生（共 ${pageIndex} 頁，已自動對齊表格分頁）`);
       } catch (err) {
         alert('PDF 產生失敗：' + err.message + '\n建議您可改用右側「另存圖檔 (PNG)」功能保存。');
       } finally {
@@ -1219,6 +1368,7 @@
       }
     }
 
+    // 2. 直接另存高清圖檔 PNG
     async function directDownloadImage() {
       const btn = document.getElementById('downloadImgBtn');
       const originalText = btn.innerHTML;
@@ -1226,7 +1376,7 @@
       btn.innerHTML = '⏳ 產生圖檔中...';
 
       try {
-        const renderedCanvas = await captureDocumentCanvas();
+        const { renderedCanvas } = await captureDocumentWithSafeBreaks();
         const pngDataUrl = renderedCanvas.toDataURL('image/png');
 
         const link = document.createElement('a');
