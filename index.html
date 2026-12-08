@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>國科會審查獎勵及補助案件 利益迴避及保密切結書</title>
-  <!-- 引入 html2canvas 與 jsPDF 以支援手機/平板直接生成下載 PDF 與 PNG 圖檔 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
@@ -241,9 +240,7 @@
 
     .meeting-highlight {
       font-weight: 700;
-      text-decoration: underline;
-      text-underline-offset: 4px;
-      padding: 0 4px;
+      padding: 0 2px;
       color: #000;
     }
 
@@ -380,7 +377,7 @@
       gap: 6px;
     }
 
-    /* 截圖/生成 PDF 瞬間套用的緊湊公文模式（4欄密排，24人以內可單頁容納） */
+    /* 截圖/生成 PDF 瞬間套用的緊湊公文模式 */
     .document-sheet.exporting-mode {
       box-shadow: none !important;
       border: none !important;
@@ -461,7 +458,7 @@
       display: flex !important;
     }
 
-    /* 委員手寫簽名板（螢幕操作專用） */
+    /* 委員手寫簽名板 */
     .pad-section {
       margin-top: 24px;
       background: #ffffff;
@@ -1214,7 +1211,6 @@
       return `利益迴避及保密切結書_${safeName}_${dateStr}.${ext}`;
     }
 
-    // 匯出前自動補齊最後一列的空白框線（4欄制），讓公文表格外框完整不缺角
     function addPlaceholderFillerCells(cols) {
       const grid = document.getElementById('signatureGrid');
       const count = signatures.length;
@@ -1233,7 +1229,6 @@
       return fillers;
     }
 
-    // 核心擷取函式：回傳高清 Canvas 與「絕不腰斬的安全斷點座標」
     async function captureDocumentWithSafeBreaks() {
       if (typeof html2canvas === 'undefined') {
         throw new Error('繪圖元件尚未載入完成，請確認網路連線後再試。');
@@ -1248,13 +1243,11 @@
       const fillers = addPlaceholderFillerCells(4);
       sheet.classList.add('exporting-mode');
 
-      // 等待瀏覽器重排為 4 欄緊湊 A4 樣式
       await new Promise(resolve => setTimeout(resolve, 90));
 
       const scale = 2.2;
       const sheetRect = sheet.getBoundingClientRect();
 
-      // 收集所有不可被腰斬的區塊底部座標（相對於 sheet 頂部的 Canvas 像素）
       const safeBreakPoints = [];
       const cells = Array.from(sheet.querySelectorAll('.signature-cell'));
       cells.forEach(cell => {
@@ -1288,7 +1281,6 @@
       }
     }
 
-    // 1. 直接下載 PDF 檔案（智慧對齊表格列底線分頁，絕不腰斬任何一格簽名）
     async function directDownloadPDF() {
       const btn = document.getElementById('downloadPdfBtn');
       const originalText = btn.innerHTML;
@@ -1309,14 +1301,13 @@
           format: 'a4'
         });
 
-        const pageWidth = pdf.internal.pageSize.getWidth();   // 210mm
-        const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
         const marginX = 8;
         const marginY = 10;
         const usableWidthMM = pageWidth - marginX * 2;
         const usableHeightMM = pageHeight - marginY * 2;
 
-        // 換算每頁 A4 可容納的最大 Canvas 像素高度
         const pxPerMM = renderedCanvas.width / usableWidthMM;
         const maxPageHeightPx = Math.floor(usableHeightMM * pxPerMM);
 
@@ -1329,7 +1320,6 @@
           if (targetEndY >= renderedCanvas.height) {
             targetEndY = renderedCanvas.height;
           } else {
-            // 尋找在 currentY 與 targetEndY 之間「最靠近底部」的安全水平線（表格列底線）
             const validBreaks = safeBreakPoints.filter(y => y > currentY + 120 && y <= targetEndY);
             if (validBreaks.length > 0) {
               targetEndY = validBreaks[validBreaks.length - 1];
@@ -1339,7 +1329,6 @@
           const sliceHeightPx = targetEndY - currentY;
           if (sliceHeightPx <= 0) break;
 
-          // 裁切該頁對應的純淨畫面區塊
           const pageCanvas = document.createElement('canvas');
           pageCanvas.width = renderedCanvas.width;
           pageCanvas.height = sliceHeightPx;
@@ -1374,7 +1363,6 @@
       }
     }
 
-    // 2. 直接另存高清圖檔 PNG
     async function directDownloadImage() {
       const btn = document.getElementById('downloadImgBtn');
       const originalText = btn.innerHTML;
