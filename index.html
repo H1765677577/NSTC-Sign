@@ -159,9 +159,15 @@
       border-radius: 8px;
       border: 1px solid #334155;
       display: grid;
-      grid-template-columns: 1fr 190px auto;
+      grid-template-columns: 1fr 180px auto;
       gap: 12px;
       align-items: end;
+    }
+
+    .setup-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .setup-panel.hidden {
@@ -772,16 +778,19 @@
     <!-- 會前設定抽屜 -->
     <div class="setup-panel" id="setupPanel">
       <div class="form-group">
-        <label for="meetingNameInput">會議／審查案件名稱（自動帶入切結書本文）</label>
-        <input type="text" id="meetingNameInput" placeholder="例如：115年度○○學門專題研究計畫複審會議" oninput="updateMeetingInfo()" />
+        <label for="meetingNameInput">會議／審查案件名稱（修改後請點擊右側按鈕套用）</label>
+        <input type="text" id="meetingNameInput" placeholder="例如：115年度○○學門專題研究計畫複審會議" />
       </div>
       <div class="form-group">
         <label for="meetingDateInput">會議日期（自動轉為民國年）</label>
-        <input type="date" id="meetingDateInput" onchange="updateMeetingInfo()" />
+        <input type="date" id="meetingDateInput" />
       </div>
-      <div>
-        <button type="button" class="btn btn-primary" onclick="lockSetupPanel()">
-          🔒 鎖定並開始簽到
+      <div class="setup-actions">
+        <button type="button" class="btn btn-primary" onclick="saveCurrentSessionMeta()">
+          💾 套用本場設定
+        </button>
+        <button type="button" class="btn btn-warning" onclick="startNewSession()">
+          ✨ 開始新場次
         </button>
       </div>
     </div>
@@ -906,10 +915,16 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = 'nstc_affidavit_signatures_v1';
-    const META_KEY = 'nstc_affidavit_meta_v1';
+    const SESSION_KEY = 'nstc_affidavit_session_v2';
+    const LEGACY_STORAGE_KEY = 'nstc_affidavit_signatures_v1';
+    const LEGACY_META_KEY = 'nstc_affidavit_meta_v1';
 
-    let signatures = [];
+    let sessionState = {
+      meetingName: '',
+      meetingDate: '',
+      signatures: []
+    };
+
     let isDrawing = false;
     let hasStrokes = false;
     let lastX = 0;
@@ -933,6 +948,30 @@
       } catch (e) {
         return false;
       }
+    }
+
+    function getTodayDateString() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function saveSessionData(nextState) {
+      const payload = {
+        meetingName: nextState.meetingName || '',
+        meetingDate: nextState.meetingDate || '',
+        signatures: Array.isArray(nextState.signatures) ? nextState.signatures : []
+      };
+      const ok = safeStorageSet(SESSION_KEY, JSON.stringify(payload));
+      if (!ok) {
+        showToast('⚠️ 本機儲存失敗（可能為無痕模式或空間已滿），這次變更未保存');
+        return false;
+      }
+      sessionState = payload;
+      renderSessionUI();
+      return true;
     }
 
     function resizeCanvas() {
@@ -1090,31 +1129,60 @@
       }
 
       const now = new Date();
-      signatures.push({
-        id: Date.now(),
+      const record = {
+        id: now.getTime(),
         image: dataURL,
         timestamp: formatTimestamp(now)
-      });
+      };
 
-      saveData();
-      renderSignatures();
+      const ok = saveSessionData({
+        ...sessionState,
+        signatures: [...sessionState.signatures, record]
+      });
+      if (!ok) return;
+
       clearCanvas();
-      showToast(`✅ 簽名已加入備份表格（目前共 ${signatures.length} 位）`);
+      showToast(`✅ 簽名已保存（目前共 ${sessionState.signatures.length} 位）`);
+    }
+
+    function renderSessionUI() {
+      const nameDisplay = document.getElementById('meetingNameDisplay');
+      if (sessionState.meetingName) {
+        nameDisplay.textContent = `「${sessionState.meetingName}」`;
+        nameDisplay.className = 'meeting-highlight';
+      } else {
+        nameDisplay.textContent = '（請承辦人於上方「會前設定」輸入會議名稱）';
+        nameDisplay.className = 'meeting-placeholder';
+      }
+
+      const rocDisplay = document.getElementById('rocDateDisplay');
+      if (sessionState.meetingDate) {
+        const parts = sessionState.meetingDate.split('-');
+        const rocYear = parseInt(parts[0], 10) - 1911;
+        const month = parseInt(parts[1], 10);
+        const day = parseInt(parts[2], 10);
+        rocDisplay.textContent = `中　華　民　國　${rocYear}　年　${month}　月　${day}　日`;
+      } else {
+        rocDisplay.textContent = '中　華　民　國　　　年　　　月　　　日';
+      }
+
+      renderSignatures();
     }
 
     function renderSignatures() {
       const grid = document.getElementById('signatureGrid');
       const badge = document.getElementById('signerCountBadge');
-      badge.textContent = `已簽署：${signatures.length} 人`;
+      const sigs = sessionState.signatures;
+      badge.textContent = `已簽署：${sigs.length} 人`;
 
       grid.innerHTML = '';
 
-      if (signatures.length === 0) {
+      if (sigs.length === 0) {
         grid.innerHTML = '<div class="empty-grid-hint">尚無委員簽署紀錄，請於下方手寫板簽名後按「確認簽名並送出」</div>';
         return;
       }
 
-      signatures.forEach((sig, index) => {
+      sigs.forEach((sig, index) => {
         const cell = document.createElement('div');
         cell.className = 'signature-cell';
         cell.innerHTML = `
@@ -1129,73 +1197,106 @@
 
     function deleteSingleSignature(index) {
       if (confirm(`確定要刪除第 ${index + 1} 格的簽名紀錄嗎？`)) {
-        signatures.splice(index, 1);
-        saveData();
-        renderSignatures();
+        const nextSigs = sessionState.signatures.filter((_, i) => i !== index);
+        const ok = saveSessionData({
+          ...sessionState,
+          signatures: nextSigs
+        });
+        if (!ok) return;
         showToast('🗑️ 已移除該筆簽名');
       }
     }
 
     function clearAllRecords() {
-      if (signatures.length === 0) {
+      if (sessionState.signatures.length === 0) {
         showToast('目前沒有簽名紀錄可清空');
         return;
       }
-      if (confirm(`確定要清空全部 ${signatures.length} 筆簽名紀錄嗎？（建議先下載 PDF 或圖檔歸檔後再清空）`)) {
-        signatures = [];
-        saveData();
-        renderSignatures();
+      if (confirm(`確定要清空全部 ${sessionState.signatures.length} 筆簽名紀錄嗎？（建議先下載 PDF 或圖檔歸檔後再清空）`)) {
+        const ok = saveSessionData({
+          ...sessionState,
+          signatures: []
+        });
+        if (!ok) return;
         clearCanvas();
         showToast('✅ 已清空全部簽名紀錄');
       }
     }
 
-    function updateMeetingInfo() {
-      const nameVal = document.getElementById('meetingNameInput').value.trim();
-      const dateVal = document.getElementById('meetingDateInput').value;
-
-      const nameDisplay = document.getElementById('meetingNameDisplay');
-      if (nameVal) {
-        nameDisplay.textContent = `「${nameVal}」`;
-        nameDisplay.className = 'meeting-highlight';
-      } else {
-        nameDisplay.textContent = '（請承辦人於上方「會前設定」輸入會議名稱）';
-        nameDisplay.className = 'meeting-placeholder';
-      }
-
-      const rocDisplay = document.getElementById('rocDateDisplay');
-      if (dateVal) {
-        const parts = dateVal.split('-');
-        const rocYear = parseInt(parts[0], 10) - 1911;
-        const month = parseInt(parts[1], 10);
-        const day = parseInt(parts[2], 10);
-        rocDisplay.textContent = `中　華　民　國　${rocYear}　年　${month}　月　${day}　日`;
-      } else {
-        rocDisplay.textContent = '中　華　民　國　　　年　　　月　　　日';
-      }
-
-      safeStorageSet(META_KEY, JSON.stringify({
-        meetingName: nameVal,
-        meetingDate: dateVal
-      }));
-    }
-
     function toggleSetupPanel() {
       const panel = document.getElementById('setupPanel');
+      const willOpen = panel.classList.contains('hidden');
+      if (willOpen) {
+        document.getElementById('meetingNameInput').value = sessionState.meetingName || '';
+        document.getElementById('meetingDateInput').value = sessionState.meetingDate || getTodayDateString();
+      }
       panel.classList.toggle('hidden');
     }
 
-    function lockSetupPanel() {
+    function saveCurrentSessionMeta() {
       const nameInput = document.getElementById('meetingNameInput');
+      const dateInput = document.getElementById('meetingDateInput');
       const nameVal = nameInput.value.trim();
+      const dateVal = dateInput.value;
+
       if (!nameVal) {
-        showToast('⚠️ 請先輸入「會議／審查案件名稱」再鎖定');
+        showToast('⚠️ 請先輸入「會議／審查案件名稱」');
         nameInput.focus();
         return;
       }
-      updateMeetingInfo();
+
+      const ok = saveSessionData({
+        ...sessionState,
+        meetingName: nameVal,
+        meetingDate: dateVal
+      });
+      if (!ok) return;
+
       document.getElementById('setupPanel').classList.add('hidden');
-      showToast('🔒 會前設定已鎖定，可交由委員開始簽到');
+      showToast('🔒 已更新本場會議設定，可開始簽到');
+    }
+
+    function startNewSession() {
+      const nameInput = document.getElementById('meetingNameInput');
+      const dateInput = document.getElementById('meetingDateInput');
+      const typedName = nameInput.value.trim();
+      const typedDate = dateInput.value || getTodayDateString();
+
+      if (sessionState.signatures.length > 0) {
+        const confirmed = confirm(
+          `⚠️ 目前場次【${sessionState.meetingName || '未命名會議'}】尚有 ${sessionState.signatures.length} 筆簽名紀錄。
+
+請確認您已完成「下載 PDF」或「另存圖檔」歸檔作業。開始新場次將會清空目前表格並從 0 筆重新開始，確定要開始新場次嗎？`
+        );
+        if (!confirmed) return;
+      }
+
+      let nextName = typedName;
+      if (!nextName || nextName === sessionState.meetingName) {
+        const prompted = prompt('請輸入新場次的「會議／審查案件名稱」：', '');
+        if (prompted === null) return;
+        nextName = prompted.trim();
+      }
+
+      if (!nextName) {
+        showToast('⚠️ 請輸入新場次的會議名稱');
+        nameInput.value = '';
+        nameInput.focus();
+        return;
+      }
+
+      const ok = saveSessionData({
+        meetingName: nextName,
+        meetingDate: typedDate,
+        signatures: []
+      });
+      if (!ok) return;
+
+      nameInput.value = nextName;
+      dateInput.value = typedDate;
+      clearCanvas();
+      document.getElementById('setupPanel').classList.add('hidden');
+      showToast(`✨ 已開啟新場次「${nextName}」（目前 0 筆簽名）`);
     }
 
     function toggleRules() {
@@ -1206,15 +1307,15 @@
     }
 
     function getExportFilename(ext) {
-      const meetingName = document.getElementById('meetingNameInput').value.trim() || '審查會議';
-      const dateStr = document.getElementById('meetingDateInput').value || new Date().toISOString().slice(0, 10);
+      const meetingName = sessionState.meetingName || '審查會議';
+      const dateStr = sessionState.meetingDate || getTodayDateString();
       const safeName = meetingName.replace(/[\\/:*?"<>|]/g, '_');
       return `利益迴避及保密切結書_${safeName}_${dateStr}.${ext}`;
     }
 
     function addPlaceholderFillerCells(cols) {
       const grid = document.getElementById('signatureGrid');
-      const count = signatures.length;
+      const count = sessionState.signatures.length;
       if (count === 0) return [];
       const remainder = count % cols;
       if (remainder === 0) return [];
@@ -1237,7 +1338,7 @@
 
       const now = new Date();
       const exportStamp = formatTimestamp(now);
-      document.getElementById('exportCountText').textContent = `總計簽署人數：${signatures.length} 人`;
+      document.getElementById('exportCountText').textContent = `總計簽署人數：${sessionState.signatures.length} 人`;
       document.getElementById('exportTimeText').textContent = `承辦人匯出時間：${exportStamp}`;
 
       const sheet = document.getElementById('documentSheet');
@@ -1396,45 +1497,68 @@
       document.getElementById('previewModal').classList.remove('open');
     }
 
-    function saveData() {
-      const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(signatures));
-      if (!ok) {
-        showToast('⚠️ 提醒：本機暫存已滿或為無痕模式，會後請記得下載 PDF/圖檔');
-      }
-    }
-
     function loadData() {
-      const savedMeta = safeStorageGet(META_KEY);
-      if (savedMeta) {
+      const defaultDate = getTodayDateString();
+      let loaded = null;
+
+      const rawSession = safeStorageGet(SESSION_KEY);
+      if (rawSession) {
         try {
-          const meta = JSON.parse(savedMeta);
-          if (meta.meetingName) document.getElementById('meetingNameInput').value = meta.meetingName;
-          if (meta.meetingDate) document.getElementById('meetingDateInput').value = meta.meetingDate;
+          const parsed = JSON.parse(rawSession);
+          if (parsed && typeof parsed === 'object') {
+            loaded = {
+              meetingName: parsed.meetingName || '',
+              meetingDate: parsed.meetingDate || defaultDate,
+              signatures: Array.isArray(parsed.signatures) ? parsed.signatures : []
+            };
+          }
         } catch (e) {}
       }
 
-      if (!document.getElementById('meetingDateInput').value) {
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        document.getElementById('meetingDateInput').value = `${yyyy}-${mm}-${dd}`;
-      }
-      updateMeetingInfo();
+      // 向下相容舊版雙鍵儲存，首次升級時自動合併
+      if (!loaded) {
+        let legacyName = '';
+        let legacyDate = defaultDate;
+        let legacySigs = [];
 
-      if (document.getElementById('meetingNameInput').value.trim()) {
+        const savedMeta = safeStorageGet(LEGACY_META_KEY);
+        if (savedMeta) {
+          try {
+            const meta = JSON.parse(savedMeta);
+            if (meta.meetingName) legacyName = meta.meetingName;
+            if (meta.meetingDate) legacyDate = meta.meetingDate;
+          } catch (e) {}
+        }
+
+        const savedSigs = safeStorageGet(LEGACY_STORAGE_KEY);
+        if (savedSigs) {
+          try {
+            legacySigs = JSON.parse(savedSigs) || [];
+          } catch (e) {
+            legacySigs = [];
+          }
+        }
+
+        loaded = {
+          meetingName: legacyName,
+          meetingDate: legacyDate,
+          signatures: legacySigs
+        };
+
+        if (legacyName || legacySigs.length > 0) {
+          safeStorageSet(SESSION_KEY, JSON.stringify(loaded));
+        }
+      }
+
+      sessionState = loaded;
+      document.getElementById('meetingNameInput').value = sessionState.meetingName;
+      document.getElementById('meetingDateInput').value = sessionState.meetingDate;
+
+      if (sessionState.meetingName.trim()) {
         document.getElementById('setupPanel').classList.add('hidden');
       }
 
-      const savedSigs = safeStorageGet(STORAGE_KEY);
-      if (savedSigs) {
-        try {
-          signatures = JSON.parse(savedSigs) || [];
-        } catch (e) {
-          signatures = [];
-        }
-      }
-      renderSignatures();
+      renderSessionUI();
     }
 
     let toastTimer = null;
