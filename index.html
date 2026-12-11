@@ -1264,15 +1264,14 @@
 
       if (sessionState.signatures.length > 0) {
         const confirmed = confirm(
-          `⚠️ 目前場次【${sessionState.meetingName || '未命名會議'}】尚有 ${sessionState.signatures.length} 筆簽名紀錄。
-
-請確認您已完成「下載 PDF」或「另存圖檔」歸檔作業。開始新場次將會清空目前表格並從 0 筆重新開始，確定要開始新場次嗎？`
+          `⚠️ 目前場次【${sessionState.meetingName || '未命名會議'}】尚有 ${sessionState.signatures.length} 筆簽名紀錄。\n\n請確認您已完成「下載 PDF」或「另存圖檔」歸檔作業。開始新場次將會清空目前表格並從 0 筆重新開始，確定要開始新場次嗎？`
         );
         if (!confirmed) return;
       }
 
       let nextName = typedName;
       if (!nextName || nextName === sessionState.meetingName) {
+        nameInput.value = '';
         const prompted = prompt('請輸入新場次的「會議／審查案件名稱」：', '');
         if (prompted === null) return;
         nextName = prompted.trim();
